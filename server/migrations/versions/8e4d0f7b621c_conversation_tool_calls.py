@@ -7,7 +7,9 @@ down_revision = "572ad201c684"
 
 
 def upgrade():
-    op.add_column("model_request_usage", sa.Column("tool_calls", sa.JSON(), nullable=True))
+    inspector = None if op.get_context().as_sql else sa.inspect(op.get_bind())
+    if inspector is None or "tool_calls" not in {column["name"] for column in inspector.get_columns("model_request_usage")}:
+        op.add_column("model_request_usage", sa.Column("tool_calls", sa.JSON(), nullable=True))
 
 
 def downgrade():
