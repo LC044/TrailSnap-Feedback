@@ -102,7 +102,8 @@
           <strong>{{ column.label }}</strong>
           <span>{{ grouped[column.key]?.length ?? 0 }}</span>
         </header>
-        <button v-for="item in grouped[column.key]" :key="item.id" type="button" class="board-card"
+        <button v-for="item in visibleColumnItems(column.key)" :key="item.id" type="button" class="board-card"
+          :class="{ muted: isTerminated(item.status) }"
           :aria-label="`REQ-${item.public_number} ${item.title}`" @click="emit('open', item)">
           <div class="bc-top">
             <span class="req-number">REQ-{{ item.public_number }}</span>
@@ -117,6 +118,10 @@
             <span class="req-when">{{ relativeTime(item.updated_at) }}</span>
           </div>
         </button>
+        <button v-if="columnItems(column.key).length > visibleColumnItems(column.key).length" type="button"
+          class="board-more" @click="expandColumn(column.key)">
+          展开其余 {{ columnItems(column.key).length - visibleColumnItems(column.key).length }} 条
+        </button>
         <p v-if="!grouped[column.key]?.length" class="board-empty">暂无需求</p>
       </section>
     </div>
@@ -128,7 +133,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Collection, MoreFilled, Opportunity, FirstAidKit, MagicStick, Star } from '@element-plus/icons-vue'
 import type { Requirement } from './api'
 import { avatarColor, parseServerDate, priorityLabel, statusLabel, typeLabel } from './labels'
-import { stageKeyOf, stageLabel } from './stages'
+import { isTerminated, stageKeyOf, stageLabel } from './stages'
 import { boardColumns, boardColumnOf, trailOf, trailStages } from './requirementTrail'
 
 const props = defineProps<{
@@ -148,7 +153,8 @@ const syncPageSize = () => {
 onMounted(() => { syncPageSize(); window.addEventListener('resize', syncPageSize) })
 onBeforeUnmount(() => window.removeEventListener('resize', syncPageSize))
 const page = ref(1)
-watch(() => props.items, () => { page.value = 1 })
+const expandedColumns = ref<Record<string, boolean>>({})
+watch(() => props.items, () => { page.value = 1; expandedColumns.value = {} })
 watch(pageSize, () => { page.value = Math.min(page.value, Math.max(1, Math.ceil(props.items.length / pageSize.value))) })
 const pagedItems = computed(() => props.items.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 const pageCount = computed(() => Math.max(1, Math.ceil(props.items.length / pageSize.value)))
@@ -162,6 +168,12 @@ const grouped = computed(() => {
   for (const item of props.items) map[boardColumnOf(item.status)]?.push(item)
   return map
 })
+
+/* 看板每列先只铺一屏，其余折叠，避免几百条已关闭需求一次渲染。 */
+const BOARD_COLUMN_LIMIT = 12
+const columnItems = (key: string) => grouped.value[key] ?? []
+const visibleColumnItems = (key: string) => (expandedColumns.value[key] ? columnItems(key) : columnItems(key).slice(0, BOARD_COLUMN_LIMIT))
+const expandColumn = (key: string) => { expandedColumns.value = { ...expandedColumns.value, [key]: true } }
 
 const creatorName = (item: Requirement) => item.created_by_name || '用户'
 const canWithdraw = (item: Requirement) =>

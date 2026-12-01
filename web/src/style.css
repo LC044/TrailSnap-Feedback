@@ -816,6 +816,17 @@ html.dark {
 .board-card .bc-title { font-size: 13.5px; font-weight: 650; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
 .board-card .bc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .board-empty { padding: 18px 6px; text-align: center; color: var(--ink-4); font-size: 12px; }
+/* 已关闭/重复等收尾状态：仍算「已完成」，但在看板里弱化，避免淹没进行中的需求。 */
+.board-card.muted { background: color-mix(in srgb, var(--surface) 62%, var(--surface-3)); opacity: .76; }
+.board-card.muted:hover { opacity: 1; }
+.board-more {
+  width: 100%; padding: 8px;
+  border: 1px dashed color-mix(in srgb, var(--line) 90%, transparent); border-radius: var(--r-md);
+  background: transparent; color: var(--ink-3);
+  font-size: 12px; cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.board-more:hover { color: var(--primary-deep); border-color: color-mix(in srgb, var(--primary) 34%, var(--line)); }
 
 /* -------------------------------------------------------------- filtering -- */
 .filters {

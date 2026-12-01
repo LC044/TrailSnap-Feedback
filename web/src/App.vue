@@ -612,18 +612,26 @@ async function refreshDetail() {
   if (detailRouteNumber.value) await loadDetail(detailRouteNumber.value)
 }
 
+/** 列表与顶部统计同一口径：closed 也算「已完成」，要一起列出来，所以显式带上 include_closed。 */
+const REQUIREMENT_PAGE_SIZE = 100
 async function loadRequirements() {
-  const p = new URLSearchParams({ public_only: 'true' })
+  const p = new URLSearchParams({ public_only: 'true', include_closed: 'true' })
   if (filters.q) p.set('q', filters.q)
   if (filters.type) p.set('type', filters.type)
   if (filters.status) p.set('stage', filters.status)
-  else p.set('include_closed', 'false')
   const request = ++listRequest
   listLoading.value = true
   listError.value = ''
   try {
-    const items = await api.requirements(`?${p}`)
-    if (request === listRequest) requirements.value = items
+    // 全量拉取：分页循环到取完，保证看板各列计数与顶部统计一致。
+    const items: Requirement[] = []
+    for (let page = 0; page < 20; page += 1) {
+      const batch = await api.requirements(`?${p}&limit=${REQUIREMENT_PAGE_SIZE}&skip=${page * REQUIREMENT_PAGE_SIZE}`)
+      if (request !== listRequest) return
+      items.push(...batch)
+      if (batch.length < REQUIREMENT_PAGE_SIZE) break
+    }
+    requirements.value = items
   } catch {
     if (request === listRequest) listError.value = '公开需求加载失败，请重试。'
   } finally {
