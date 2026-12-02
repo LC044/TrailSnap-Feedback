@@ -96,3 +96,6 @@ def test_public_completed_stage_filters_closed_and_released_without_leaking_priv
         # 前端公开列表与顶部统计同口径：显式 include_closed 时，已关闭需求也要列出来。
         result = client.get(f"/api/requirements?public_only=true&include_closed=true&q={key}")
         assert {row["id"] for row in result.json()["data"]} == {rows[0], rows[1], rows[2]}
+        # 公开列表默认只看未完成：exclude_done 剔除 done 阶段的全部状态。
+        result = client.get(f"/api/requirements?public_only=true&include_closed=true&exclude_done=true&q={key}")
+        assert {row["id"] for row in result.json()["data"]} == {rows[2]}

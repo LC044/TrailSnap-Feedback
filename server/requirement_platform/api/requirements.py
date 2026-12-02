@@ -275,6 +275,7 @@ def list_requirements(
     skip: int = Query(0, ge=0),
     include_deleted: bool = False,
     include_closed: bool = False,
+    exclude_done: bool = False,
     user: User | None = Depends(optional_user),
     db: Session = Depends(get_db),
 ):
@@ -287,6 +288,9 @@ def list_requirements(
         query = query.filter(Requirement.deleted_at.is_(None))
     if not include_closed and not status and not stage and not mine:
         query = query.filter(Requirement.status != "closed")
+    if exclude_done:
+        # 公开需求默认只看未完成：done 阶段（含已发布、已拒绝、已关闭等）整体剔除。
+        query = query.filter(Requirement.status.notin_(PUBLIC_STAGES["done"]))
     if mine:
         if not user:
             raise HTTPException(status_code=401, detail="Authentication required")

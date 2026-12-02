@@ -536,7 +536,7 @@ const statusTarget = ref<Requirement | null>(null)
 const editTarget = ref<Requirement | null>(null)
 const anonymousEdit = computed(() => !!editTarget.value && !isManager.value && !!receipts.tokenFor(editTarget.value.id))
 const editForm = reactive({ type: 'feature', severity: 'medium', title: '', description: '', steps_to_reproduce: '', current_behavior: '', expected_behavior: '', log_text: '', product_version: '', visibility: 'public' })
-const filters = reactive({ q: '', type: '', status: '' })
+const filters = reactive({ q: '', type: '', status: 'open' })
 const authForm = reactive({ username: '', email: '', password: '' })
 const requirementForm = reactive(emptyRequirementForm())
 const pendingFiles = ref<File[]>([])
@@ -612,13 +612,14 @@ async function refreshDetail() {
   if (detailRouteNumber.value) await loadDetail(detailRouteNumber.value)
 }
 
-/** 列表与顶部统计同一口径：closed 也算「已完成」，要一起列出来，所以显式带上 include_closed。 */
+/** 公开列表默认只列未完成的需求（status='open'），顶部统计仍按全量口径。 */
 const REQUIREMENT_PAGE_SIZE = 100
 async function loadRequirements() {
   const p = new URLSearchParams({ public_only: 'true', include_closed: 'true' })
   if (filters.q) p.set('q', filters.q)
   if (filters.type) p.set('type', filters.type)
-  if (filters.status) p.set('stage', filters.status)
+  if (filters.status === 'open') p.set('exclude_done', 'true')
+  else if (filters.status) p.set('stage', filters.status)
   const request = ++listRequest
   listLoading.value = true
   listError.value = ''

@@ -24,7 +24,7 @@
     <section class="roadmap-results" aria-labelledby="requirements-title">
       <div class="results-heading">
         <h2 id="requirements-title">需求列表</h2>
-        <span v-if="!loading && !error">{{ items.length }} 条需求</span>
+        <span v-if="!loading && !error">{{ items.length }} 条需求<template v-if="filters.status === 'open'"> · 已隐藏已完成</template></span>
       </div>
       <div class="public-toolbar">
         <el-input v-model="filters.q" clearable placeholder="搜索编号、标题或关键词…" :prefix-icon="Search"
@@ -34,8 +34,8 @@
             :class="{ active: filters.type === option.value }" :aria-pressed="filters.type === option.value"
             @click="setType(option.value)">{{ option.label }}</button>
         </div>
-        <el-select v-model="filters.status" clearable placeholder="全部状态" aria-label="需求状态" class="select" @change="$emit('reload')">
-          <el-option v-for="option in statusOptions" :key="option.value" :label="option.label" :value="option.value" />
+        <el-select v-model="filters.status" placeholder="全部状态" aria-label="需求状态" class="select" @change="$emit('reload')">
+          <el-option v-for="option in statusFilters" :key="option.value" :label="option.label" :value="option.value" />
         </el-select>
         <el-select :model-value="sortBy" placeholder="最新更新" aria-label="排序方式" class="sort" @update:model-value="$emit('update:sortBy', String($event))">
           <el-option label="最新更新" value="updated" /><el-option label="最早提交" value="oldest" /><el-option label="关注最多" value="followers" />
@@ -48,7 +48,7 @@
             <el-icon :size="15"><Grid /></el-icon>
           </button>
         </div>
-        <button v-if="filters.q || filters.type || filters.status" type="button" class="clear-filters" @click="clearFilters">清除</button>
+        <button v-if="filters.q || filters.type || filters.status !== 'open'" type="button" class="clear-filters" @click="clearFilters">清除</button>
       </div>
 
       <div v-if="error" class="panel empty" role="status">
@@ -56,13 +56,13 @@
         <el-button :icon="Refresh" @click="$emit('reload')">重试</el-button>
       </div>
       <RequirementTable v-else :items="items" :manager="manager" :user="user" :view="view" :loading="loading"
-        @open="$emit('open', $event)" @action="$emit('action', $event)" />
+        :board-stages="boardStages" @open="$emit('open', $event)" @action="$emit('action', $event)" />
     </section>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { CircleCheck, Collection, Grid, List, MagicStick, Plus, Refresh, Search, Timer, Tools } from '@element-plus/icons-vue'
 import RequirementTable from '../../RequirementTable.vue'
 import type { Requirement, User } from '../../api'
@@ -89,6 +89,13 @@ const emit = defineEmits<{
 }>()
 
 const view = ref<'list' | 'board'>('list')
+/** 默认「未完成」：不列已完成需求；切到「全部状态」才包含已完成。 */
+const statusFilters = [{ value: 'open', label: '未完成' }, { value: '', label: '全部状态' }, ...props.statusOptions]
+/** 看板只铺当前筛选涉及的阶段，避免默认视图里出现一整列空的「已完成」。 */
+const boardStages = computed(() => {
+  if (!props.filters.status) return undefined
+  return props.filters.status === 'open' ? ['pending', 'planned', 'building'] : [props.filters.status]
+})
 const typeOptions = [
   { label: '全部', value: '' },
   { label: '新功能', value: 'feature' },
@@ -103,7 +110,7 @@ function setType(value: string) {
 function clearFilters() {
   props.filters.q = ''
   props.filters.type = ''
-  props.filters.status = ''
+  props.filters.status = 'open'
   emit('reload')
 }
 

@@ -96,7 +96,7 @@
       <span>正在加载需求…</span>
     </div>
     <div v-else class="board">
-      <section v-for="column in boardColumns" :key="column.key" class="board-col">
+      <section v-for="column in columns" :key="column.key" class="board-col">
         <header class="board-col-head">
           <i :style="{ background: column.color }"></i>
           <strong>{{ column.label }}</strong>
@@ -142,6 +142,8 @@ const props = defineProps<{
   user?: { id: string } | null
   view?: 'list' | 'board'
   loading?: boolean
+  /** 看板要展示的阶段 key；不传则四个阶段全展示。 */
+  boardStages?: string[]
 }>()
 const emit = defineEmits<{ open: [item: Requirement]; action: [payload: { item: Requirement; command: string }] }>()
 
@@ -162,9 +164,14 @@ const pageCount = computed(() => Math.max(1, Math.ceil(props.items.length / page
 const typeIcons = { feature: Opportunity, improvement: MagicStick, bug: FirstAidKit }
 const typeIcon = (type: string) => (typeIcons as Record<string, typeof Star>)[type] ?? MagicStick
 
+const columns = computed(() => {
+  const wanted = props.boardStages
+  return wanted?.length ? boardColumns.filter(column => wanted.includes(column.key)) : boardColumns
+})
+
 const grouped = computed(() => {
   const map: Record<string, Requirement[]> = {}
-  for (const column of boardColumns) map[column.key] = []
+  for (const column of columns.value) map[column.key] = []
   for (const item of props.items) map[boardColumnOf(item.status)]?.push(item)
   return map
 })
