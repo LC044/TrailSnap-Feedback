@@ -614,11 +614,13 @@ async function refreshDetail() {
 
 /** 公开列表默认只列未完成的需求（status='open'），顶部统计仍按全量口径。 */
 const REQUIREMENT_PAGE_SIZE = 100
+const doneStatuses = new Set(stages.find(stage => stage.key === 'done')?.statuses ?? [])
 async function loadRequirements() {
   const p = new URLSearchParams({ public_only: 'true', include_closed: 'true' })
   if (filters.q) p.set('q', filters.q)
   if (filters.type) p.set('type', filters.type)
-  if (filters.status === 'open') p.set('exclude_done', 'true')
+  const openOnly = filters.status === 'open'
+  if (openOnly) p.set('exclude_done', 'true')
   else if (filters.status) p.set('stage', filters.status)
   const request = ++listRequest
   listLoading.value = true
@@ -632,7 +634,8 @@ async function loadRequirements() {
       items.push(...batch)
       if (batch.length < REQUIREMENT_PAGE_SIZE) break
     }
-    requirements.value = items
+    // 兜底：服务端镜像未跟进 exclude_done 时，前端也把 done 阶段挡在默认视图外。
+    requirements.value = openOnly ? items.filter(item => !doneStatuses.has(item.status)) : items
   } catch {
     if (request === listRequest) listError.value = '公开需求加载失败，请重试。'
   } finally {
